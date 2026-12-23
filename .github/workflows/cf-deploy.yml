@@ -25,6 +25,21 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      # @dan-uni/dan-any 3.6.x 是破坏性更新：把 gen/dan_any/v3/ad_offset_pb.js 移出原路径，
+      # 导致 danmu_api/utils/dan-any.js 里的 import 失效，wrangler 打包报 "Could not resolve"。
+      # 缺失时自动降到 3.5.1；上游修好或源码改用新路径后本步骤自动跳过。
+      - name: Ensure dan-any module layout is compatible
+        run: |
+          F1="node_modules/@dan-uni/dan-any/dist/gen/dan_any/v3/ad_offset_pb.js"
+          F2="node_modules/@ani-uni/dan-any/dist/gen/dan_any/v3/ad_offset_pb.js"
+          if [ -f "$F1" ] && [ -f "$F2" ]; then
+            echo "dan-any layout OK, no pin needed"
+          else
+            echo "dan-any missing ad_offset_pb.js -> pinning to 3.5.1"
+            npm install @dan-uni/dan-any@3.5.1 @ani-uni/dan-any@3.5.1 --no-save --no-audit --no-fund
+            ls -l "$F1" "$F2"
+          fi
+
       # Cloudflare Workers 禁止在全局作用域调用 crypto.randomUUID / Math.random。
       # 上游 1.22.0 在 pipeline-trace.js 顶层生成 nonce，会被 CF 校验拒绝（error 10021）。
       # 这里在部署前改成惰性生成，上游修好后本步骤自动跳过。
